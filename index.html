@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>🐍 Snake Game</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #0d0d14;
+      --surface: #161622;
+      --border:  #2a2a3e;
+      --green:   #22c55e;
+      --green2:  #16a34a;
+      --purple:  #a855f7;
+      --gold:    #f59e0b;
+      --text:    #f0f0f5;
+      --muted:   #6b7280;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 0;
+    }
+
+    /* ── Snake animation behind title ── */
+    .snake-bg {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .snake-dot {
+      position: absolute;
+      border-radius: 4px;
+      opacity: 0.07;
+      animation: drift linear infinite;
+    }
+    @keyframes drift {
+      from { transform: translateY(110vh); }
+      to   { transform: translateY(-10vh); }
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    /* ── Header ── */
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hero-emoji { font-size: 4rem; animation: bounce 2s ease-in-out infinite; }
+    @keyframes bounce {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-10px); }
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 7vw, 3.2rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--green), #86efac 60%, var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 2px;
+    }
+    .hero p { color: var(--muted); font-size: 1rem; }
+
+    /* ── Mode cards ── */
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .mode-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .mode-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .mode-card.keyboard::before { background: radial-gradient(circle at 50% 0%, rgba(34,197,94,0.12), transparent 70%); }
+    .mode-card.camera::before   { background: radial-gradient(circle at 50% 0%, rgba(168,85,247,0.12), transparent 70%); }
+
+    .mode-card:hover {
+      transform: translateY(-4px);
+    }
+    .mode-card.keyboard:hover { border-color: var(--green);  box-shadow: 0 8px 32px rgba(34,197,94,0.2); }
+    .mode-card.camera:hover   { border-color: var(--purple); box-shadow: 0 8px 32px rgba(168,85,247,0.2); }
+    .mode-card:hover::before  { opacity: 1; }
+
+    .card-icon { font-size: 2.8rem; }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    .mode-card.keyboard .card-title { color: var(--green); }
+    .mode-card.camera   .card-title { color: var(--purple); }
+
+    .card-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    /* Best score badge */
+    .best-badge {
+      margin-top: 4px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 5px 14px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .best-badge .trophy { font-size: 0.9rem; }
+    .best-val { font-weight: 800; color: var(--gold); }
+
+    .play-btn {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 50px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      margin-top: 4px;
+    }
+    .mode-card.keyboard .play-btn { background: linear-gradient(135deg, var(--green), var(--green2)); color: #fff; }
+    .mode-card.camera   .play-btn { background: linear-gradient(135deg, var(--purple), #7c3aed); color: #fff; }
+    .play-btn:hover { opacity: 0.88; }
+
+    /* ── Footer hint ── */
+    .footer-hint {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: center;
+    }
+
+    @media (max-width: 420px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Animated background dots -->
+  <div class="snake-bg" id="snake-bg"></div>
+
+  <div class="content">
+
+    <div class="hero">
+      <div class="hero-emoji">🐍</div>
+      <h1>SNAKE</h1>
+      <p>Choose how you want to play</p>
+    </div>
+
+    <div class="cards">
+
+      <!-- Keyboard mode -->
+      <a class="mode-card keyboard" href="keyboard.html">
+        <div class="card-icon">⌨️</div>
+        <div class="card-title">Keyboard</div>
+        <div class="card-desc">Arrow keys, WASD, D-pad or swipe to control</div>
+        <div class="best-badge">
+          <span class="trophy">🏆</span>
+          Best: <span class="best-val" id="kb-best">0</span>
+        </div>
+        <button class="play-btn">▶ Play</button>
+      </a>
+
+      <!-- Camera mode -->
+      <a class="mode-card camera" href="camera.html">
+        <div class="card-icon">📷</div>
+        <div class="card-title">Camera</div>
+        <div class="card-desc">Point your ☝️ index finger to steer the snake</div>
+        <div class="best-badge">
+          <span class="trophy">🏆</span>
+          Best: <span class="best-val" id="cam-best">0</span>
+        </div>
+        <button class="play-btn">▶ Play</button>
+      </a>
+
+    </div>
+
+    <p class="footer-hint">Camera mode requires webcam permission · Works best in Chrome / Edge</p>
+
+  </div>
+
+  <script>
+    // Load best scores from localStorage
+    document.getElementById('kb-best').textContent  = localStorage.getItem('snake_best_kb')  || 0;
+    document.getElementById('cam-best').textContent = localStorage.getItem('snake_best_cam') || 0;
+
+    // Animated background dots
+    const bg = document.getElementById('snake-bg');
+    for (let i = 0; i < 30; i++) {
+      const d = document.createElement('div');
+      d.className = 'snake-dot';
+      const size = Math.random() * 18 + 8;
+      d.style.cssText = `
+        width:${size}px; height:${size}px;
+        left:${Math.random()*100}%;
+        bottom:${Math.random()*-20}%;
+        background:${Math.random()>0.5?'#22c55e':'#a855f7'};
+        animation-duration:${Math.random()*12+8}s;
+        animation-delay:${Math.random()*10}s;
+        border-radius:${Math.random()>0.5?'50%':'4px'};
+      `;
+      bg.appendChild(d);
+    }
+  </script>
+</body>
+</html>
